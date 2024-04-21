@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import random
 from typing import Awaitable, Callable
 from .queue import InMemoryQueue
 from .task import Task
@@ -9,10 +10,15 @@ Handler = Callable[[Task], Awaitable[None]]
 
 
 class Worker:
-    def __init__(self, queue: InMemoryQueue, handler: Handler):
+    def __init__(self, queue: InMemoryQueue, handler: Handler, max_retries: int = 3):
         self.queue = queue
         self.handler = handler
+        self.max_retries = max_retries
         self._task: asyncio.Task | None = None
+
+    async def _backoff(self, attempt: int) -> None:
+        delay = min(2 ** attempt, 30) + random.random()
+        await asyncio.sleep(delay)
 
     async def run(self):
         while True:
@@ -20,7 +26,11 @@ class Worker:
             try:
                 await self.handler(t)
             except Exception as e:
-                log.exception("task %s failed: %s", t.id, e)
+                log.exception("task %s failed (attempt %d): %s", t.id, t.attempts, e)
+                t.attempts += 1
+                if t.attempts <= self.max_retries:
+                    await self._backoff(t.attempts)
+                    await self.queue.put(t)
 
     def start(self) -> asyncio.Task:
         self._task = asyncio.create_task(self.run())
