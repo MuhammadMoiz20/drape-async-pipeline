@@ -10,10 +10,11 @@ Handler = Callable[[Task], Awaitable[None]]
 
 
 class Worker:
-    def __init__(self, queue: InMemoryQueue, handler: Handler, max_retries: int = 3):
+    def __init__(self, queue: InMemoryQueue, handler: Handler, max_retries: int = 3, dlq=None):
         self.queue = queue
         self.handler = handler
         self.max_retries = max_retries
+        self.dlq = dlq
         self._task: asyncio.Task | None = None
 
     async def _backoff(self, attempt: int) -> None:
@@ -31,6 +32,8 @@ class Worker:
                 if t.attempts <= self.max_retries:
                     await self._backoff(t.attempts)
                     await self.queue.put(t)
+                elif self.dlq is not None:
+                    await self.dlq.put(t)
 
     def start(self) -> asyncio.Task:
         self._task = asyncio.create_task(self.run())
