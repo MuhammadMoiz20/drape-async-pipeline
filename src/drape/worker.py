@@ -3,6 +3,8 @@ import logging
 import random
 from typing import Awaitable, Callable
 from .queue import InMemoryQueue
+
+SHUTDOWN = object()
 from .task import Task
 
 log = logging.getLogger(__name__)
@@ -26,6 +28,8 @@ class Worker:
     async def run(self):
         while True:
             t = await self.queue.get()
+            if t is SHUTDOWN:
+                return
             try:
                 await self.handler(t)
             except Exception as e:
