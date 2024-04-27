@@ -18,7 +18,9 @@ class Worker:
         self._task: asyncio.Task | None = None
 
     async def _backoff(self, attempt: int) -> None:
-        delay = min(2 ** attempt, 30) + random.random()
+        import os
+        scale = float(os.environ.get('DRAPE_BACKOFF_SCALE', '1.0'))
+        delay = (min(2 ** attempt, 30) + random.random()) * scale
         await asyncio.sleep(delay)
 
     async def run(self):
