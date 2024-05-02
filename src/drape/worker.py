@@ -6,6 +6,7 @@ from .queue import InMemoryQueue
 
 SHUTDOWN = object()
 from .task import Task
+from .metrics import metrics
 
 log = logging.getLogger(__name__)
 Handler = Callable[[Task], Awaitable[None]]
@@ -31,9 +32,12 @@ class Worker:
             if t is SHUTDOWN:
                 return
             try:
-                await self.handler(t)
+                with metrics.timing('task'):
+                    await self.handler(t)
+                metrics.inc('task.ok')
             except Exception as e:
                 log.exception("task %s failed (attempt %d): %s", t.id, t.attempts, e)
+                metrics.inc('task.fail')
                 t.attempts += 1
                 if t.attempts <= self.max_retries:
                     await self._backoff(t.attempts)
