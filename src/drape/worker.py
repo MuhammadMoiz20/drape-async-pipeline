@@ -35,6 +35,8 @@ class Worker:
                 with metrics.timing('task'):
                     await self.handler(t)
                 metrics.inc('task.ok')
+            except asyncio.CancelledError:
+                raise
             except Exception as e:
                 log.exception("task %s failed (attempt %d): %s", t.id, t.attempts, e)
                 metrics.inc('task.fail')
