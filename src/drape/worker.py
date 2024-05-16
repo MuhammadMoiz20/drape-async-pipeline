@@ -20,11 +20,14 @@ class Worker:
         self.dlq = dlq
         self._task: asyncio.Task | None = None
 
-    async def _backoff(self, attempt: int) -> None:
+    @staticmethod
+    def _backoff_seconds(attempt: int) -> float:
         import os
         scale = float(os.environ.get('DRAPE_BACKOFF_SCALE', '1.0'))
-        delay = (min(2 ** attempt, 30) + random.random()) * scale
-        await asyncio.sleep(delay)
+        return (min(2 ** attempt, 30) + random.random()) * scale
+
+    async def _backoff(self, attempt: int) -> None:
+        await asyncio.sleep(self._backoff_seconds(attempt))
 
     async def run(self):
         while True:
