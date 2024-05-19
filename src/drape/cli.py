@@ -6,6 +6,8 @@ from .pool import WorkerPool
 
 
 def main():
+    from .logging_setup import setup
+    setup()
     p = argparse.ArgumentParser(prog="drape")
     p.add_argument("--handler", required=True, help="module:fn")
     p.add_argument("--workers", type=int, default=4)
