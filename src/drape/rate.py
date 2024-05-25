@@ -22,4 +22,6 @@ class RateLimiter:
                 return
             wait = (1 - self.tokens) / self.rate
         await asyncio.sleep(wait)
-        await self.acquire()
+        async with self._lock:
+            self.tokens = 0
+            self.last = time.monotonic()
