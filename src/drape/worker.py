@@ -13,11 +13,12 @@ Handler = Callable[[Task], Awaitable[None]]
 
 
 class Worker:
-    def __init__(self, queue: InMemoryQueue, handler: Handler, max_retries: int = 3, dlq=None):
+    def __init__(self, queue: InMemoryQueue, handler: Handler, max_retries: int = 3, dlq=None, rate_limit=None):
         self.queue = queue
         self.handler = handler
         self.max_retries = max_retries
         self.dlq = dlq
+        self.rate_limit = rate_limit
         self._task: asyncio.Task | None = None
 
     @staticmethod
@@ -35,6 +36,7 @@ class Worker:
             if t is SHUTDOWN:
                 return
             try:
+                if self.rate_limit: await self.rate_limit.acquire()
                 with metrics.timing('task'):
                     await self.handler(t)
                 metrics.inc('task.ok')
