@@ -26,3 +26,10 @@ class WorkerPool:
         for _ in self._workers:
             await self.queue.put(SHUTDOWN)
         await asyncio.gather(*[w._task for w in self._workers if w._task], return_exceptions=True)
+
+    async def __aenter__(self):
+        await self.start()
+        return self
+
+    async def __aexit__(self, *a):
+        await self.stop(drain=True)
