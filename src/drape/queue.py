@@ -5,7 +5,7 @@ from .task import Task
 
 class InMemoryQueue:
     def __init__(self):
-        self._q: asyncio.Queue[Task] = asyncio.Queue()
+        self._q: asyncio.Queue[Task] = asyncio.Queue(maxsize=0)  # unbounded by default
 
     async def put(self, task: Task) -> None:
         await self._q.put(task)
