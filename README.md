@@ -1,32 +1,37 @@
 # drape-async-pipeline
 
-tiny task pipeline built on asyncio.
+tiny async task pipeline. inmemory + redis queues, worker pool with retry/dlq, metrics, rate limiting, simple scheduler.
 
 ## install
 ```
-pip install -e ".[dev]"
-# optional, for redis-backed queue
-pip install -e ".[redis]"
+pip install -e ".[dev]"     # tests
+pip install -e ".[redis]"   # redis backend
 ```
 
-## use
+## quick start
+
 ```python
+import asyncio
 from drape.queue import InMemoryQueue
 from drape.pool import WorkerPool
+from drape.task import Task
 
 async def handler(task):
     print(task.payload)
 
-q = InMemoryQueue()
-pool = WorkerPool(q, handler, size=4)
-await pool.start()
-await q.put(Task(payload="hello"))
+async def main():
+    q = InMemoryQueue()
+    async with WorkerPool(q, handler, size=4):
+        for i in range(10):
+            await q.put(Task(payload=i))
+
+asyncio.run(main())
 ```
 
-## features
-- in-memory queue + redis-backed queue
-- worker pool
-- retry w/ exponential backoff
-- dead-letter queue
-- metrics
-- cli runner
+## docs
+- [architecture](docs/architecture.md)
+
+## design notes
+- handlers are just `async def f(task)` - no class required
+- exceptions trigger retry (exponential backoff) up to `max_retries`, then dlq if configured
+- workers shut down via a sentinel pushed onto the queue
